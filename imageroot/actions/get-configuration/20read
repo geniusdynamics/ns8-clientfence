@@ -9,9 +9,10 @@
 # Read configuration
 #
 
+import json
 import os
 import sys
-import json
+
 import agent
 
 # Prepare return variable
@@ -21,6 +22,7 @@ config = {}
 config["host"] = os.getenv("TRAEFIK_HOST","")
 config["http2https"] = os.getenv("TRAEFIK_HTTP2HTTPS") == "True"
 config["lets_encrypt"] = agent.get_route(os.environ['MODULE_ID']).get('lets_encrypt', False)
+config["installed"] = os.getenv("CLIENTFENCE_INSTALLED") == "1"
 
 # Dump the configuration to stdout
 json.dump(config, fp=sys.stdout)

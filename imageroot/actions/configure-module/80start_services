@@ -10,8 +10,9 @@ set -e
 exec 1>&2
 
 # If the control reaches this step, the service can be enabled and started
-
-touch smarthost.env
-
-systemctl --user enable kickstart.service
-systemctl --user restart kickstart.service
+# List every service: restarting the pod alone does not start its children
+systemctl --user enable clientfence.service
+systemctl --user restart clientfence.service mariadb-app.service clientfence-app.service
+# Scheduled tasks, every 5 minutes (ClientFence's cron)
+systemctl --user enable clientfence-cron.timer
+systemctl --user restart clientfence-cron.timer

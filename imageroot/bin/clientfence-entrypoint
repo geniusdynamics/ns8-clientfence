@@ -1,0 +1,43 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Seeds the ClientFence document root in its volume and keeps the code in
+# step with the image. config.php and data/ (uploads) live in the volume and
+# are never overwritten.
+
+set -e
+
+image_version="$(cat /opt/clientfence-version 2>/dev/null || echo unknown)"
+app_version="$(sed -n "s/.*const string CLIENTFENCE = '\([^']*\)'.*/\1/p" \
+    /var/www/html/library/ClientFence/Version.php 2>/dev/null | head -n 1)"
+
+# Copy the release when the volume is empty or older than the image. A newer
+# volume (updated from the ClientFence admin area) is left alone.
+if [ ! -f /var/www/html/index.php ] \
+    || { [ -n "$app_version" ] && [ "$app_version" != "$image_version" ] \
+        && [ "$(printf '%s\n%s\n' "$image_version" "$app_version" | sort -V | tail -n 1)" = "$image_version" ]; }; then
+    echo "Copying ClientFence ${image_version} into /var/www/html"
+    cp -a /opt/clientfence/. /var/www/html/
+    # The installer writes config.php and the theme settings as www-data, and
+    # the admin pages save settings in config.php (upstream runs everything as
+    # www-data).
+    chown -R www-data:www-data /var/www/html
+fi
+
+# The installer is not needed once config.php exists
+if [ -f /var/www/html/config.php ]; then
+    rm -rf /var/www/html/install
+fi
+
+mkdir -p /var/www/html/data/cache /var/www/html/data/log /var/www/html/data/uploads
+chown -R www-data:www-data /var/www/html/data
+if [ -f /var/www/html/config.php ]; then
+    chown www-data:www-data /var/www/html/config.php
+    chmod 0600 /var/www/html/config.php
+fi
+
+exec "$@"

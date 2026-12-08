@@ -1,13 +1,16 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Configure kickstart",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/configure-module",
-    "description": "Configure kickstart",
+    "title": "Configure clientfence",
+    "$id": "http://nethserver.org/json-schema/task/input/clientfence/configure-module",
+    "description": "Configure clientfence",
     "examples": [
         {
-            "host": "kickstart.domain.org",
+            "host": "clientfence.domain.org",
             "http2https": true,
-            "lets_encrypt": true
+            "lets_encrypt": true,
+            "admin_name": "Administrator",
+            "admin_email": "admin@domain.org",
+            "admin_password": "a long secret password"
         }
     ],
     "type": "object",
@@ -17,7 +20,7 @@
     "properties": {
         "host": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
+            "description": "Host name for the application, like 'clientfence.domain.org'",
             "format": "hostname",
             "pattern": "\\."
         },
@@ -30,6 +33,23 @@
             "type": "boolean",
             "title": "HTTP to HTTPS redirection",
             "description": "Redirect all the HTTP requests to HTTPS"
+        },
+        "admin_name": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "ClientFence administrator name, created on the first configuration only"
+        },
+        "admin_email": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "ClientFence administrator email (sign-in name), first configuration only"
+        },
+        "admin_password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 72,
+            "pattern": "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z]).*$",
+            "description": "Password of the administrator: 8+ characters with a number, a lowercase and an uppercase letter (first configuration only, not stored)"
         }
     }
 }

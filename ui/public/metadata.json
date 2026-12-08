@@ -1,19 +1,22 @@
 {
-  "name": "kickstart",
+  "name": "clientfence",
   "description": {
-    "en": "My kickstart module"
+    "en": "ClientFence is an open-source billing and client management platform for hosting businesses: invoices, payments, orders, domains, hosting accounts and support tickets in one client area."
   },
-  "categories": [],
+  "categories": [
+    "office",
+    "productivity"
+  ],
   "authors": [
     {
-      "name": "Name Surname",
-      "email": "author@yourmail.org"
+      "name": "Genius Dynamics",
+      "email": "support@genius.ke"
     }
   ],
   "docs": {
-    "documentation_url": "https://docs.kickstart.com/",
-    "bug_url": "https://github.com/NethServer/dev",
-    "code_url": "https://github.com/author/ns8-kickstart"
+    "documentation_url": "https://clientfence.com/docs/",
+    "bug_url": "https://github.com/geniusdynamics/ns8-clientfence/issues",
+    "code_url": "https://github.com/geniusdynamics/ns8-clientfence"
   },
-  "source": "ghcr.io/nethserver/kickstart"
+  "source": "ghcr.io/geniusdynamics/clientfence"
 }

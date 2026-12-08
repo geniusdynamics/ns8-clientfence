@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# First configuration: run ClientFence's web installer with the administrator
+# account from the request, so the public installer is never left open (see
+# ns8-matomo's 85setup_matomo and ns8-domainmod). The installer is driven over
+# the module's local port; the passwords are not stored.
+# Without an administrator account the installer stays open and a warning
+# says so.
+
+import http.cookiejar
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import agent
+
+data = json.load(sys.stdin)
+host = os.environ.get("TRAEFIK_HOST", "")
+base_url = "http://127.0.0.1:" + os.environ["TCP_PORT"]
+
+
+def installed(path):
+    # / redirects to /install/install.php until ClientFence is installed
+    return not path.startswith("/install")
+
+
+def wait_ready(timeout=300):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            req = urllib.request.Request(base_url + "/", headers={"Host": host})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return urllib.parse.urlparse(resp.geturl()).path
+        except urllib.error.HTTPError as e:
+            if e.code < 500:
+                return "/"  # answers: the installer or the app
+        except Exception:
+            pass
+        time.sleep(3)
+    raise TimeoutError("ClientFence does not answer")
+
+
+# Traefik terminates TLS, so the app sees plain HTTP from it: the trusted proxy
+# setting makes it honour X-Forwarded-Proto (and without it force_https would
+# redirect forever). The app port is bound to loopback, so only Traefik can
+# reach it. Broad private ranges, because the pod addresses change on restart.
+TRUSTED_PROXIES = "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,::1/128"
+
+path = wait_ready()
+if installed(path):
+    print("ClientFence is already installed", file=sys.stderr)
+    agent.set_env("CLIENTFENCE_INSTALLED", "1")
+    sys.exit(0)
+
+admin_name = (data.get("admin_name") or "").strip()
+admin_email = (data.get("admin_email") or "").strip()
+admin_password = data.get("admin_password") or ""
+if not (admin_name and admin_email and admin_password):
+    print(agent.SD_WARNING + "ClientFence is not installed yet: set the administrator account in the module "
+          "settings, or finish the web installer at https://" + host + "/install/", file=sys.stderr)
+    sys.exit(0)
+
+db_env = agent.read_envfile(os.path.join(os.environ["AGENT_STATE_DIR"], "passwords.env"))
+db_password = db_env["MARIADB_PASSWORD"]
+
+form = {
+    "agreement": "1",
+    "database_hostname": "mariadb-app",
+    "database_port": "3306",
+    "database_name": "clientfence",
+    "database_username": "clientfence",
+    "database_password": db_password,
+    "admin_name": admin_name,
+    "admin_email": admin_email,
+    "admin_password": admin_password,
+    "currency_code": "USD",
+    "system_url": f"https://{host}/",
+    "trusted_proxy_enabled": "1",
+    "trusted_proxy_proxies": TRUSTED_PROXIES,
+    "trusted_proxy_headers": "x_forwarded",
+}
+
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+req = urllib.request.Request(
+    base_url + "/install/install.php?a=install",
+    data=urllib.parse.urlencode(form).encode(),
+    headers={"Host": host})
+try:
+    with opener.open(req, timeout=600) as resp:
+        page = resp.read().decode("utf-8", "replace")
+except urllib.error.HTTPError as e:
+    detail = e.read().decode("utf-8", "replace")
+    print(agent.SD_ERR + f"ClientFence installation failed ({e.code}): {detail[:2000]}", file=sys.stderr)
+    sys.exit(1)
+
+if not installed(wait_ready()):
+    agent.set_status("validation-failed")
+    print(agent.SD_ERR + "ClientFence installation failed", file=sys.stderr)
+    sys.exit(1)
+
+agent.set_env("CLIENTFENCE_INSTALLED", "1")
+print("ClientFence installed, administrator: " + admin_email, file=sys.stderr)
