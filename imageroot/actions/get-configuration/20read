@@ -22,7 +22,15 @@ config = {}
 config["host"] = os.getenv("TRAEFIK_HOST","")
 config["http2https"] = os.getenv("TRAEFIK_HTTP2HTTPS") == "True"
 config["lets_encrypt"] = agent.get_route(os.environ['MODULE_ID']).get('lets_encrypt', False)
-config["installed"] = os.getenv("CLIENTFENCE_INSTALLED") == "1"
+installed = os.getenv("CLIENTFENCE_INSTALLED") == "1"
+if not installed:
+    # The installer writes config.php at the end; the app then redirects to
+    # its public URL, which may not resolve here, so read the file directly
+    import subprocess
+    installed = subprocess.run(
+        ["podman", "exec", "clientfence-app", "test", "-f", "/var/www/html/config.php"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+config["installed"] = installed
 
 # Dump the configuration to stdout
 json.dump(config, fp=sys.stdout)

@@ -15,6 +15,7 @@
 import http.cookiejar
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -28,35 +29,31 @@ host = os.environ.get("TRAEFIK_HOST", "")
 base_url = "http://127.0.0.1:" + os.environ["TCP_PORT"]
 
 
-def installed(path):
-    # / redirects to /install/install.php until ClientFence is installed
-    return not path.startswith("/install")
+def app_installed():
+    """Whether the installer has completed (it writes config.php at the end).
+
+    Checked in the container, not over HTTP: once config.php exists the app
+    redirects to its public https URL, which may not resolve from the node.
+    """
+    return subprocess.run(["podman", "exec", "clientfence-app", "test", "-f", "/var/www/html/config.php"],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
 
-def wait_ready(timeout=300):
+def wait_installer(timeout=300):
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            req = urllib.request.Request(base_url + "/", headers={"Host": host})
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                return urllib.parse.urlparse(resp.geturl()).path
-        except urllib.error.HTTPError as e:
-            if e.code < 500:
-                return "/"  # answers: the installer or the app
+            req = urllib.request.Request(base_url + "/install/install.php", headers={"Host": host})
+            with urllib.request.urlopen(req, timeout=10):
+                return
+        except urllib.error.HTTPError:
+            return  # answers: the POST decides what happens next
         except Exception:
-            pass
-        time.sleep(3)
+            time.sleep(3)
     raise TimeoutError("ClientFence does not answer")
 
 
-# Traefik terminates TLS, so the app sees plain HTTP from it: the trusted proxy
-# setting makes it honour X-Forwarded-Proto (and without it force_https would
-# redirect forever). The app port is bound to loopback, so only Traefik can
-# reach it. Broad private ranges, because the pod addresses change on restart.
-TRUSTED_PROXIES = "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,::1/128"
-
-path = wait_ready()
-if installed(path):
+if app_installed():
     print("ClientFence is already installed", file=sys.stderr)
     agent.set_env("CLIENTFENCE_INSTALLED", "1")
     sys.exit(0)
@@ -68,6 +65,15 @@ if not (admin_name and admin_email and admin_password):
     print(agent.SD_WARNING + "ClientFence is not installed yet: set the administrator account in the module "
           "settings, or finish the web installer at https://" + host + "/install/", file=sys.stderr)
     sys.exit(0)
+
+# The installer's own rules (install/install.php validateAdmin), checked here
+# so the error names the field instead of failing on the result page
+if (len(admin_password) < 8 or not any(c.isdigit() for c in admin_password)
+        or not any(c.islower() for c in admin_password) or not any(c.isupper() for c in admin_password)):
+    agent.set_status("validation-failed")
+    json.dump([{"field": "admin_password", "parameter": "admin_password", "value": "",
+                "error": "admin_password_invalid"}], fp=sys.stdout)
+    sys.exit(3)
 
 db_env = agent.read_envfile(os.path.join(os.environ["AGENT_STATE_DIR"], "passwords.env"))
 db_password = db_env["MARIADB_PASSWORD"]
@@ -85,24 +91,29 @@ form = {
     "currency_code": "USD",
     "system_url": f"https://{host}/",
     "trusted_proxy_enabled": "1",
-    "trusted_proxy_proxies": TRUSTED_PROXIES,
+    # Traefik terminates TLS, so the app must trust X-Forwarded-Proto from it
+    # (or force_https would redirect forever). The app port is bound to
+    # loopback, so only Traefik can reach it. Broad ranges: pod addresses
+    # change on restart.
+    "trusted_proxy_proxies": "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,::1/128",
     "trusted_proxy_headers": "x_forwarded",
 }
 
+wait_installer()
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 req = urllib.request.Request(
     base_url + "/install/install.php?a=install",
     data=urllib.parse.urlencode(form).encode(),
     headers={"Host": host})
 try:
-    with opener.open(req, timeout=600) as resp:
-        page = resp.read().decode("utf-8", "replace")
+    with opener.open(req, timeout=900) as resp:
+        resp.read()
 except urllib.error.HTTPError as e:
     detail = e.read().decode("utf-8", "replace")
     print(agent.SD_ERR + f"ClientFence installation failed ({e.code}): {detail[:2000]}", file=sys.stderr)
     sys.exit(1)
 
-if not installed(wait_ready()):
+if not app_installed():
     agent.set_status("validation-failed")
     print(agent.SD_ERR + "ClientFence installation failed", file=sys.stderr)
     sys.exit(1)
