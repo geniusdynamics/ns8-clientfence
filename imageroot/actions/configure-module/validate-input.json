@@ -42,13 +42,13 @@
         "admin_email": {
             "type": "string",
             "maxLength": 255,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
             "description": "ClientFence administrator email (sign-in name), first configuration only"
         },
         "admin_password": {
             "type": "string",
             "minLength": 8,
             "maxLength": 72,
-            "pattern": "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z]).*$",
             "description": "Password of the administrator: 8+ characters with a number, a lowercase and an uppercase letter (first configuration only, not stored)"
         }
     }

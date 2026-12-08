@@ -69,6 +69,15 @@ if not (admin_name and admin_email and admin_password):
           "settings, or finish the web installer at https://" + host + "/install/", file=sys.stderr)
     sys.exit(0)
 
+# The installer's own rules (install/install.php validateAdmin), checked here
+# so the error names the field instead of failing on the result page
+if (len(admin_password) < 8 or not any(c.isdigit() for c in admin_password)
+        or not any(c.islower() for c in admin_password) or not any(c.isupper() for c in admin_password)):
+    agent.set_status("validation-failed")
+    json.dump([{"field": "admin_password", "parameter": "admin_password", "value": "",
+                "error": "admin_password_invalid"}], fp=sys.stdout)
+    sys.exit(3)
+
 db_env = agent.read_envfile(os.path.join(os.environ["AGENT_STATE_DIR"], "passwords.env"))
 db_password = db_env["MARIADB_PASSWORD"]
 
