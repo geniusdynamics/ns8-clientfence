@@ -23,16 +23,15 @@
       <cv-column>
         <cv-tile light>
           <cv-form @submit.prevent="configureModule">
-            <cv-text-input
-              :label="$t('settings.kickstart_fqdn')"
-              placeholder="kickstart.example.org"
+            <NsTextInput
+              :label="$t('settings.clientfence_fqdn')"
+              placeholder="clientfence.example.org"
               v-model.trim="host"
               class="mg-bottom"
               :invalid-message="$t(error.host)"
               :disabled="loading.getConfiguration || loading.configureModule"
               ref="host"
-            >
-            </cv-text-input>
+            />
             <NsToggle
               value="letsEncrypt"
               :label="core.$t('apps_lets_encrypt.request_https_certificate')"
@@ -80,7 +79,7 @@
                 />
               </cv-column>
             </cv-row>
-            <cv-toggle
+            <NsToggle
               value="httpToHttps"
               :label="$t('settings.http_to_https')"
               v-model="isHttpToHttpsEnabled"
@@ -93,14 +92,45 @@
               <template slot="text-right">{{
                 $t("settings.enabled")
               }}</template>
-            </cv-toggle>
-            <!-- advanced options -->
-            <cv-accordion ref="accordion" class="maxwidth mg-bottom">
-              <cv-accordion-item :open="toggleAccordion[0]">
-                <template slot="title">{{ $t("settings.advanced") }}</template>
-                <template slot="content"> </template>
-              </cv-accordion-item>
-            </cv-accordion>
+            </NsToggle>
+            <!-- first-run administrator: ClientFence's web installer is driven with it -->
+            <template v-if="!installed">
+              <h4 class="mg-bottom-sm">{{ $t("settings.admin_account") }}</h4>
+              <NsInlineNotification
+                v-if="host"
+                kind="warning"
+                :title="$t('settings.finish_setup')"
+                :description="$t('settings.finish_setup_description')"
+                :showCloseButton="false"
+                class="mg-bottom"
+              />
+              <NsTextInput
+                :label="$t('settings.admin_name')"
+                v-model.trim="adminName"
+                class="mg-bottom"
+                :invalid-message="$t(error.admin_name)"
+                :disabled="loading.getConfiguration || loading.configureModule"
+                ref="adminName"
+              />
+              <NsTextInput
+                :label="$t('settings.admin_email')"
+                v-model.trim="adminEmail"
+                class="mg-bottom"
+                :invalid-message="$t(error.admin_email)"
+                :disabled="loading.getConfiguration || loading.configureModule"
+                ref="adminEmail"
+              />
+              <NsTextInput
+                type="password"
+                :label="$t('settings.admin_password')"
+                :helperText="$t('settings.admin_password_hint')"
+                v-model="adminPassword"
+                class="mg-bottom"
+                :invalid-message="$t(error.admin_password)"
+                :disabled="loading.getConfiguration || loading.configureModule"
+                ref="adminPassword"
+              />
+            </template>
             <cv-row v-if="error.configureModule">
               <cv-column>
                 <NsInlineNotification
@@ -189,6 +219,10 @@ export default {
       validationErrorDetails: [],
       urlCheckInterval: null,
       host: "",
+      installed: true,
+      adminName: "",
+      adminEmail: "",
+      adminPassword: "",
       isLetsEncryptEnabled: false,
       isLetsEncryptCurrentlyEnabled: false,
       isHttpToHttpsEnabled: true,
@@ -203,6 +237,9 @@ export default {
         host: "",
         lets_encrypt: "",
         http2https: "",
+        admin_name: "",
+        admin_email: "",
+        admin_password: "",
         getStatus: false,
       },
     };
@@ -322,6 +359,7 @@ export default {
     getConfigurationCompleted(taskContext, taskResult) {
       const config = taskResult.output;
       this.host = config.host;
+      this.installed = config.installed;
       this.isLetsEncryptEnabled = config.lets_encrypt;
       this.isLetsEncryptCurrentlyEnabled = config.lets_encrypt;
       this.isHttpToHttpsEnabled = config.http2https;
@@ -342,7 +380,52 @@ export default {
         }
         isValidationOk = false;
       }
+      if (!this.installed) {
+        if (!this.adminName) {
+          this.error.admin_name = "common.required";
+          if (isValidationOk) {
+            this.focusElement("adminName");
+          }
+          isValidationOk = false;
+        }
+        if (!this.adminEmail) {
+          this.error.admin_email = "common.required";
+          if (isValidationOk) {
+            this.focusElement("adminEmail");
+          }
+          isValidationOk = false;
+        }
+        // ClientFence: 8+ characters with a number, a lowercase and an uppercase letter
+        if (
+          !this.adminPassword ||
+          this.adminPassword.length < 8 ||
+          !/[0-9]/.test(this.adminPassword) ||
+          !/[a-z]/.test(this.adminPassword) ||
+          !/[A-Z]/.test(this.adminPassword)
+        ) {
+          this.error.admin_password = "common.required";
+          if (isValidationOk) {
+            this.focusElement("adminPassword");
+          }
+          isValidationOk = false;
+        }
+      }
       return isValidationOk;
+    },
+    configureModuleData() {
+      const data = {
+        host: this.host,
+        lets_encrypt: this.isLetsEncryptEnabled,
+        http2https: this.isHttpToHttpsEnabled,
+      };
+      // Only the first configuration needs the administrator account: once
+      // ClientFence is installed these are empty and must not be sent
+      if (!this.installed) {
+        data.admin_name = this.adminName;
+        data.admin_email = this.adminEmail;
+        data.admin_password = this.adminPassword;
+      }
+      return data;
     },
     configureModuleValidationFailed(validationErrors) {
       this.loading.configureModule = false;
@@ -396,11 +479,7 @@ export default {
       const res = await to(
         this.createModuleTaskForApp(this.instanceName, {
           action: taskAction,
-          data: {
-            host: this.host,
-            lets_encrypt: this.isLetsEncryptEnabled,
-            http2https: this.isHttpToHttpsEnabled,
-          },
+          data: this.configureModuleData(),
           extra: {
             title: this.$t("settings.instance_configuration", {
               instance: this.instanceName,
@@ -427,7 +506,8 @@ export default {
     configureModuleCompleted() {
       this.loading.configureModule = false;
 
-      // reload configuration
+      // reload configuration; the administrator password is never kept
+      this.adminPassword = "";
       this.getConfiguration();
     },
   },

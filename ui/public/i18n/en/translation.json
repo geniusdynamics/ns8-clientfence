@@ -19,26 +19,34 @@
     "no_services": "No services",
     "no_images": "No images",
     "no_volumes": "No volumes",
-    "kickstart_webapp": "kickstart webapp",
     "not_configured": "Not configured",
-    "open_webapp": "Open kickstart",
-    "configure": "Configure"
+    "open_webapp": "Open ClientFence",
+    "configure": "Configure",
+    "clientfence_webapp": "ClientFence webapp"
   },
   "settings": {
     "title": "Settings",
     "configure_instance": "Configure {instance}",
     "save": "Save",
-    "kickstart_fqdn": "kickstart hostname (FQDN)",
     "lets_encrypt": "Request LE Certificate",
     "http_to_https": "Force HTTPS",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "advanced": "Advanced",
     "configuring": "Configuring",
-    "instance_configuration": "Configure kickstart",
+    "instance_configuration": "Configure ClientFence",
     "domain_already_used_in_traefik": "Domain already used in traefik",
     "host_pattern": "Must be a valid fully qualified domain name",
-    "host_format": "Must be a valid fully qualified domain name"
+    "host_format": "Must be a valid fully qualified domain name",
+    "clientfence_fqdn": "ClientFence hostname (FQDN)",
+    "admin_account": "Administrator account",
+    "admin_account_hint": "Used once, to create the first administrator in ClientFence. The password is not stored.",
+    "admin_name": "Name",
+    "admin_email": "Email address (sign-in name)",
+    "admin_password": "Password",
+    "admin_password_hint": "At least 8 characters, with a number, a lowercase and an uppercase letter",
+    "finish_setup": "Finish the setup in ClientFence",
+    "finish_setup_description": "ClientFence is installed but its first-run setup is not done. Open the webapp and complete the installer, or set the administrator account here and save again."
   },
   "about": {
     "title": "About"

@@ -12,4 +12,6 @@ set -e
 # Redirect any output to the journal (stderr)
 exec 1>&2
 
-systemctl --user try-restart kickstart.service
+if systemctl --user -q is-active clientfence.service; then
+    systemctl --user restart clientfence.service mariadb-app.service clientfence-app.service
+fi
