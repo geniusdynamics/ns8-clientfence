@@ -39,7 +39,7 @@ apt-get install -y --no-install-recommends \
     ca-certificates curl libfreetype6-dev libicu-dev libjpeg62-turbo-dev \
     libonig-dev libpng-dev libzip-dev unzip zlib1g-dev
 docker-php-ext-configure gd --with-freetype --with-jpeg
-docker-php-ext-install gd intl pdo_mysql zip opcache
+docker-php-ext-install gd intl pdo_mysql zip
 a2enmod rewrite headers
 apt-get clean
 rm -rf /var/lib/apt/lists/*
