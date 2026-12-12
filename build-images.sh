@@ -22,7 +22,7 @@ PHP_VERSION=8.5.12-apache
 # renovate: datasource=docker packageName=docker.io/library/mariadb
 MARIADB_VERSION=11.8.10
 # renovate: datasource=github-releases packageName=cPFence/clientfence
-CLIENTFENCE_VERSION=1.0.66
+CLIENTFENCE_VERSION=1.0.67
 
 # ClientFence has no published container image, so the application is shipped
 # inside the module image. The same image runs the module agent and the
