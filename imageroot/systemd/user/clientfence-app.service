@@ -23,7 +23,7 @@ ExecStart=/usr/bin/podman run --conmon-pidfile %t/clientfence-app.pid \
     --pod-id-file %t/clientfence.pod-id --replace -d --name clientfence-app \
     --entrypoint=/usr/local/bin/clientfence-entrypoint \
     --volume clientfence-app:/var/www/html:Z \
-    ${IMAGE_URL}
+    ${IMAGE_URL} apache2-foreground
 ExecStop=/usr/bin/podman stop --ignore --cidfile %t/clientfence-app.ctr-id -t 10
 ExecReload=/usr/bin/podman kill -s HUP clientfence-app
 SyslogIdentifier=%u

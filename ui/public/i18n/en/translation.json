@@ -45,6 +45,7 @@
     "admin_email": "Email address (sign-in name)",
     "admin_password": "Password",
     "admin_password_hint": "At least 8 characters, with a number, a lowercase and an uppercase letter",
+    "admin_password_invalid": "At least 8 characters, with a number, a lowercase and an uppercase letter",
     "finish_setup": "Finish the setup in ClientFence",
     "finish_setup_description": "ClientFence is installed but its first-run setup is not done. Open the webapp and complete the installer, or set the administrator account here and save again."
   },
