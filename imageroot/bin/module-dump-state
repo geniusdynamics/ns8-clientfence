@@ -12,14 +12,16 @@ if ! systemctl --user -q is-active clientfence.service; then
 fi
 
 echo "Dumping clientfence database" >&2
-# The root password lives in passwords.env (0600, written by configure-module).
-# MYSQL_PWD keeps it out of the dump command line.
+# Dump as the application user, with its own database: the credentials live
+# in database.env and passwords.env (0600), and MYSQL_PWD keeps the password
+# out of the dump command line.
 set -a
+. ./database.env
 . ./passwords.env
 set +a
-podman exec --env "MYSQL_PWD=${MARIADB_ROOT_PASSWORD}" mariadb-app mariadb-dump \
-        -uroot \
-        --databases clientfence \
+podman exec --env "MYSQL_PWD=${MARIADB_PASSWORD}" mariadb-app mariadb-dump \
+        -u"${MARIADB_USER}" \
+        --databases "${MARIADB_DATABASE}" \
         --default-character-set=utf8mb4 \
         --skip-dump-date \
         --ignore-table=mysql.event \
