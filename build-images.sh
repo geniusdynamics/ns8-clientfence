@@ -22,7 +22,7 @@ PHP_VERSION=8.5.12-apache
 # renovate: datasource=docker packageName=docker.io/library/mariadb
 MARIADB_VERSION=11.8.10
 # renovate: datasource=github-releases packageName=cPFence/clientfence
-CLIENTFENCE_VERSION=1.0.67
+CLIENTFENCE_VERSION=1.0.68
 
 # ClientFence has no published container image, so the application is shipped
 # inside the module image. The same image runs the module agent and the
@@ -38,8 +38,22 @@ apt-get update
 apt-get install -y --no-install-recommends \
     ca-certificates curl libfreetype6-dev libicu-dev libjpeg62-turbo-dev \
     libonig-dev libpng-dev libzip-dev unzip zlib1g-dev
-docker-php-ext-configure gd --with-freetype --with-jpeg
-docker-php-ext-install gd intl pdo_mysql zip
+# Build only the extensions the base image does not already provide, so an
+# upstream image that starts shipping one of them does not break the build.
+# Zend OPcache is deliberately not listed: the official PHP image already
+# compiles it in, and ext/opcache is always built statically, so
+# "docker-php-ext-install opcache" fails on "make install" with
+# "cp: cannot stat modules/*".
+missing_exts=""
+for ext in gd intl pdo_mysql zip; do
+    php -m | grep -qix "${ext}" || missing_exts="${missing_exts} ${ext}"
+done
+if [ -n "${missing_exts}" ]; then
+    case " ${missing_exts} " in
+    *" gd "*) docker-php-ext-configure gd --with-freetype --with-jpeg ;;
+    esac
+    docker-php-ext-install ${missing_exts}
+fi
 a2enmod rewrite headers
 apt-get clean
 rm -rf /var/lib/apt/lists/*
